@@ -2204,6 +2204,9 @@ class llmUtils {
             const description = (attr.options.find((elem: any) => elem.name === 'description'))?.value
             value.description = description ? description : ''
 
+            const hint = attr.options.find((elem: any) => elem.name === 'ai_hint')?.value
+            if (typeof hint === 'string' && hint.trim()) value.ai_hint = hint.trim()
+
             if (attr.type === 7 && attr.lov) {
                 const dictionary = []
                 let lov: any = this.#mng.getCache().get('LOV_' + attr.lov)
