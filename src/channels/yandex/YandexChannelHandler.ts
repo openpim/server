@@ -639,7 +639,8 @@ export class YandexChannelHandler extends ChannelHandler {
             vendor,
             marketCategoryId: yandexCategoryId,
             pictures,
-            parameterValues: []
+            parameterValues: [],
+            markingDeclared: false
         }
 
         for (let i=0; i<standardAttributes.length; i++) {
@@ -763,7 +764,8 @@ export class YandexChannelHandler extends ChannelHandler {
         if (this.shouldReplaceYandexParameters(sku, offer.parameterValues)) {
             const deleteParamsOffer: UpdateOfferDTO = { 
                 offerId,
-                deleteParameters: ['PARAMETERS']
+                deleteParameters: ['PARAMETERS'],
+                markingDeclared: false
             }
             const deleteParamsRequest: any = { offerMappings: [{offer:deleteParamsOffer}] }
             const log = "Sending request to yandex: " + url + " => " + JSON.stringify(deleteParamsRequest)
