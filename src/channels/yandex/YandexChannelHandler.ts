@@ -54,7 +54,8 @@ interface UpdateOfferDTO {
     vendor?: string,
     vendorCode?: string,
     videos?: string[],
-    weightDimensions?: any
+    weightDimensions?: any,
+    markingDeclared: boolean
 }
 
 interface NormalizedYandexOfferCard {
@@ -96,7 +97,8 @@ const standardAttributes = [
     'type',
     'vendorCode',
     'videos',
-    'weightDimensions'
+    'weightDimensions',
+    'markingDeclared'
 ]
 
 /* enum YMCardStatuses {
