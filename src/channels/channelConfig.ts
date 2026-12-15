@@ -1,0 +1,326 @@
+export interface ChannelConfigContract {
+  publicFields: readonly string[]
+  secretFields: readonly string[]
+}
+
+const COMMON_PUBLIC_FIELDS = [
+  'start',
+  'interval',
+  'time',
+  'cron',
+  'syncStart',
+  'syncInterval',
+  'syncTime',
+  'syncCron',
+  'language',
+  'debug',
+  'statusOnHead',
+  'showRemoveButton',
+  'variantsSupport',
+  'variantExpr',
+]
+
+const CHANNEL_CONFIG_CONTRACTS: Record<number, ChannelConfigContract> = {
+  0: { // Channel group
+    publicFields: COMMON_PUBLIC_FIELDS,
+    secretFields: [],
+  },
+  1: { // External
+    publicFields: [...COMMON_PUBLIC_FIELDS, 'extCmd', 'externalExecMng', 'file', 'mime'],
+    secretFields: [],
+  },
+  2: { // Wildberries
+    publicFields: [
+      ...COMMON_PUBLIC_FIELDS,
+      'wbCodeAttr',
+      'wbKeyAttribute',
+      'imtIDAttr',
+      'nmIDAttr',
+      'wbGroupAttr',
+      'barcodeBool',
+      'wbBarcodeAttr',
+      'wbGetContentRating',
+      'wbAttrContentRating',
+      'wbGetCertificateStatus',
+      'wbCertificateRelations',
+      'wbCertificateStatusAttr',
+      'wbCertificateNumberAttr',
+      'saveVideos',
+      'imgRelations',
+    ],
+    secretFields: ['wbToken'],
+  },
+  3: { // Ozon
+    publicFields: [
+      ...COMMON_PUBLIC_FIELDS,
+      'ozonClientId',
+      'ozonKeyAttribute',
+      'ozonIdAttr',
+      'ozonFBOIdAttr',
+      'ozonFBSIdAttr',
+      'ozonCategoryAttr',
+      'ozonGetContentRating',
+      'ozonAttrContentRating',
+      'ozonImageAttr',
+      'ozonVideoAttr',
+      'ozonVideoCoverAttr',
+      'saveVideos',
+      'sendPriceUpdate',
+      'savePriceUpdate',
+      'savePriceUpdateAttr',
+      'uniqueImages',
+      'imgRelations',
+      'vidRelations',
+      'vidCoverRelations',
+    ],
+    secretFields: ['ozonApiKey'],
+  },
+  4: { // Yandex.Market YML
+    publicFields: [
+      ...COMMON_PUBLIC_FIELDS,
+      'extCmd',
+      'file',
+      'mime',
+      'ymShopAttributes',
+      'ymCategoryFrom',
+      'ymCategoryTypes',
+      'ymCategoryAttributes',
+    ],
+    secretFields: [],
+  },
+  5: { // External mapping
+    publicFields: [...COMMON_PUBLIC_FIELDS, 'extCmd', 'externalExecMng', 'file', 'mime', 'imgRelations'],
+    secretFields: [],
+  },
+  6: { // MDM
+    publicFields: [
+      ...COMMON_PUBLIC_FIELDS,
+      'extCmd',
+      'externalExecMng',
+      'masterProductTypes',
+      'masterRelations',
+      'supplierCategory',
+      'supplierCategoryTypes',
+      'supplierProductTypes',
+    ],
+    secretFields: [],
+  },
+  7: { // XLS template
+    publicFields: [...COMMON_PUBLIC_FIELDS, 'extCmd', 'externalExecMng', 'file', 'mime', 'template', 'originalFilename'],
+    secretFields: [],
+  },
+  8: { // MDM external
+    publicFields: [
+      ...COMMON_PUBLIC_FIELDS,
+      'extCmd',
+      'externalExecMng',
+      'masterProductTypes',
+      'supplierCategory',
+      'supplierCategoryTypes',
+      'supplierProductTypes',
+      'masterCategoryAttributeIdentifier',
+      'masterLogin',
+      'masterUrl',
+    ],
+    secretFields: ['masterPassword'],
+  },
+  9: { // Yandex Market
+    publicFields: [
+      ...COMMON_PUBLIC_FIELDS,
+      'businessId',
+      'offerIdAttr',
+      'marketSkuAttr',
+      'contentRating',
+      'attrContentRating',
+      'imgRelations',
+      'wbKeyAttribute',
+    ],
+    secretFields: ['apiToken'],
+  },
+  10: { // DNS
+    publicFields: [...COMMON_PUBLIC_FIELDS, 'dnsIdAttr', 'dnsCodeAttr', 'imgRelations'],
+    secretFields: ['dnsApiToken'],
+  },
+  11: { // M.Video
+    publicFields: [...COMMON_PUBLIC_FIELDS, 'mvideoIdAttr', 'mvideoOfferIdAttr', 'imgRelations'],
+    secretFields: ['mvideoApiKey'],
+  },
+}
+
+const ALL_SECRET_FIELDS = new Set(
+  Object.values(CHANNEL_CONFIG_CONTRACTS).flatMap(contract => contract.secretFields),
+)
+
+function isPlainObject(value: unknown): value is Record<string, any> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function cloneJson<T>(value: T): T {
+  if (value === undefined) return value
+  return JSON.parse(JSON.stringify(value))
+}
+
+// Channel options are arbitrary client data. Do not expose them, or any
+// secret-named nested fields, even inside otherwise public mapping settings.
+function removeOptions(value: any): any {
+  if (Array.isArray(value)) {
+    return value.map(removeOptions)
+  }
+  if (isPlainObject(value)) {
+    const result: Record<string, any> = {}
+    for (const [key, nestedValue] of Object.entries(value)) {
+      if (key === 'options' || ALL_SECRET_FIELDS.has(key)) continue
+      result[key] = removeOptions(nestedValue)
+    }
+    return result
+  }
+  return value
+}
+
+function isConfiguredSecret(value: unknown): boolean {
+  return typeof value === 'string' && value.length > 0 && value !== '*****'
+}
+
+export function getChannelConfigContract(type: number): ChannelConfigContract | null {
+  return CHANNEL_CONFIG_CONTRACTS[type] || null
+}
+
+export function getPublicChannelConfig(type: number, config: unknown): Record<string, any> {
+  const contract = getChannelConfigContract(type)
+  if (!contract || !isPlainObject(config)) return {}
+
+  const publicFields = new Set(contract.publicFields)
+  const result: Record<string, any> = {}
+  for (const [field, value] of Object.entries(config)) {
+    if (!publicFields.has(field)) continue
+    result[field] = removeOptions(cloneJson(value))
+  }
+  return result
+}
+
+export function getChannelConfigForResponse(type: number, config: unknown): Record<string, any> {
+  const contract = getChannelConfigContract(type)
+  if (!contract || !isPlainObject(config)) return {}
+
+  const result = getPublicChannelConfig(type, config)
+  for (const field of contract.secretFields) {
+    if (isConfiguredSecret(config[field])) {
+      result[field] = '*****'
+    }
+  }
+  return result
+}
+
+export function buildChannelResponse(channel: { type: number; config: unknown }, includeConfig: boolean): any {
+  const result: any = JSON.parse(JSON.stringify(channel))
+  if (includeConfig) {
+    result.config = getChannelConfigForResponse(channel.type, channel.config)
+  } else {
+    result.config = {}
+  }
+  return result
+}
+
+function normalizeNewSecret(field: string, value: unknown): string | undefined {
+  if (value === undefined || value === null || value === '') return undefined
+  if (value === '*****') {
+    throw new Error('Secret value for field "' + field + '" cannot be a mask')
+  }
+  if (typeof value !== 'string') {
+    throw new Error('Secret value for field "' + field + '" must be a string')
+  }
+  return value
+}
+
+export function buildNewChannelConfig(type: number, input: unknown): Record<string, any> {
+  const contract = getChannelConfigContract(type)
+  if (!contract) {
+    throw new Error('Unsupported channel type: ' + type)
+  }
+  if (input === undefined || input === null) return {}
+  if (!isPlainObject(input)) {
+    throw new Error('Channel config must be an object')
+  }
+
+  const publicFields = new Set(contract.publicFields)
+  const secretFields = new Set(contract.secretFields)
+  const result: Record<string, any> = {}
+  for (const [field, value] of Object.entries(input)) {
+    if (publicFields.has(field)) {
+      result[field] = removeOptions(cloneJson(value))
+    } else if (secretFields.has(field)) {
+      const secretValue = normalizeNewSecret(field, value)
+      if (secretValue !== undefined) result[field] = secretValue
+    }
+  }
+  return result
+}
+
+function normalizeSecretUpdate(field: string, value: unknown): { action: 'keep' | 'replace' | 'delete'; value?: string } {
+  // A missing or masked value keeps the stored secret. Clearing the field in
+  // the existing form sends an empty string, which explicitly deletes it.
+  if (value === undefined) return { action: 'keep' }
+  if (value === '*****') return { action: 'keep' }
+  if (value === null || value === '') return { action: 'delete' }
+  if (typeof value !== 'string') {
+    throw new Error('Secret value for field "' + field + '" must be a string or null')
+  }
+  return { action: 'replace', value }
+}
+
+export function mergeChannelConfigUpdate(
+  existingType: number,
+  existingConfig: unknown,
+  requestedType: number | null | undefined,
+  input: unknown,
+): { type: number; config: Record<string, any> } {
+  const nextType = requestedType !== undefined && requestedType !== null ? requestedType : existingType
+  const nextContract = getChannelConfigContract(nextType)
+  if (!nextContract) {
+    throw new Error('Unsupported channel type: ' + nextType)
+  }
+
+  const typeChanged = nextType !== existingType
+  const oldContract = getChannelConfigContract(existingType)
+  const oldConfig = isPlainObject(existingConfig) ? cloneJson(existingConfig) : {}
+  let nextConfig: Record<string, any>
+
+  if (typeChanged) {
+    // A type change must not carry secrets or old type-specific settings.
+    // Keep only settings explicitly public for both types.
+    nextConfig = {}
+    if (oldContract) {
+      const oldPublicFields = new Set(oldContract.publicFields)
+      for (const field of nextContract.publicFields) {
+        if (oldPublicFields.has(field) && Object.prototype.hasOwnProperty.call(oldConfig, field)) {
+          nextConfig[field] = oldConfig[field]
+        }
+      }
+    }
+  } else {
+    // Preserve settings hidden from the client, including unknown legacy fields.
+    nextConfig = oldConfig
+  }
+
+  if (input !== undefined && input !== null) {
+    if (!isPlainObject(input)) {
+      throw new Error('Channel config must be an object')
+    }
+    const publicFields = new Set(nextContract.publicFields)
+    const secretFields = new Set(nextContract.secretFields)
+    for (const [field, value] of Object.entries(input)) {
+      if (publicFields.has(field)) {
+        nextConfig[field] = removeOptions(cloneJson(value))
+      } else if (secretFields.has(field)) {
+        const update = normalizeSecretUpdate(field, value)
+        if (update.action === 'replace') {
+          nextConfig[field] = update.value
+        } else if (update.action === 'delete') {
+          delete nextConfig[field]
+        }
+      }
+    }
+  }
+
+  return { type: nextType, config: nextConfig }
+}

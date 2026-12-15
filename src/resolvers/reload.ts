@@ -11,6 +11,7 @@ import { AttrGroup, Attribute } from '../models/attributes'
 import { Role, User } from '../models/users'
 import { Type } from '../models/types'
 import { ChannelsManagerFactory } from '../channels'
+import { buildChannelResponse } from '../channels/channelConfig'
 
 export default {
   // TODO: should be mutation?
@@ -106,12 +107,12 @@ export default {
               if (channel && channelIndex !== -1) {
                 existedChannels[channelIndex] = channel
                 logger.info(`Remote reload: channel updated ${id}`)
-                logger.debug(JSON.stringify(existedChannels[channelIndex]))
+                logger.debug(JSON.stringify(buildChannelResponse(existedChannels[channelIndex], true)))
                 ChannelsManagerFactory.getInstance().getChannelsManager(context.getCurrentUser()!.tenantId).startChannel(channel)
               } else if (channel && channelIndex === -1) {
                 existedChannels.push(channel)
                 logger.info(`Remote reload: channel added ${id}`)
-                logger.debug(JSON.stringify(channel))
+                logger.debug(JSON.stringify(buildChannelResponse(channel, true)))
                 ChannelsManagerFactory.getInstance().getChannelsManager(context.getCurrentUser()!.tenantId).startChannel(channel)
               }
             }

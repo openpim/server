@@ -160,7 +160,7 @@ XWhRphP+pl2nJQLVRu+oDpf2wKc/AgMBAAE=
     }
 
     const formatGraphQLError = (error: Readonly<GraphQLError | Error>) => {
-      logger.error('GraphQL error', error)
+      logger.error('GraphQL error', sanitizeForLog(error))
       logger.error(`GraphQL request payload: ${JSON.stringify(sanitizeForLog(request.body ?? null))}`)
       return error
     }
@@ -185,7 +185,7 @@ XWhRphP+pl2nJQLVRu+oDpf2wKc/AgMBAAE=
 
         if (result.errors?.length) {
           logger.error(`GraphQL request failed (${userLogin}):\n${sanitizeForLog(requestText)}`)
-          result.errors.forEach((error) => logger.error('GraphQL execution error', error))
+          result.errors.forEach((error) => logger.error('GraphQL execution error', sanitizeForLog(error)))
 
           const errorStatuses = result.errors
             .map((error) => getGraphQLErrorStatus(error))

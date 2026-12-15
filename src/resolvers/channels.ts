@@ -8,6 +8,11 @@ import { ChannelsManagerFactory } from '../channels'
 import { replaceOperations, processBulkUpdateChannelsActions } from './utils'
 import { EventType } from '../models/actions'
 import { updateChannelMappings } from './import/channels'
+import {
+    buildChannelResponse,
+    buildNewChannelConfig,
+    mergeChannelConfigUpdate,
+} from '../channels/channelConfig'
 
 export default {
     Query: {
@@ -20,19 +25,11 @@ export default {
             context.checkAuth()
             
             const mng = ModelsManager.getInstance().getModelManager(context.getCurrentUser()!.tenantId)
-            let cloned = JSON.parse(JSON.stringify(mng.getChannels()))
-            cloned.forEach((channel:Channel) => {
-                if (channel.type === 2 && channel.config.wbToken) { // WB
-                    channel.config.wbToken = '*****'
-                } else if (channel.type === 3 && channel.config.ozonApiKey) { // Ozon
-                    channel.config.ozonApiKey = '*****'
-                } else if (channel.type === 10 && channel.config.dnsApiToken) { // DNS
-                    channel.config.dnsApiToken = '*****'
-                } else if (channel.type === 11 && channel.config.mvideoApiKey) {
-                    channel.config.mvideoApiKey = '*****'
-                }
-            })
-            return cloned
+            const currentUser = context.getCurrentUser()!
+            const canViewConfig = context.canViewConfig(ConfigAccess.CHANNELS)
+            return mng.getChannels()
+                .filter(channel => channel.tenantId === currentUser.tenantId && context.canViewChannel(channel.identifier))
+                .map(channel => buildChannelResponse(channel, canViewConfig))
         },
         getChannelStatus: async (parent: any, { id }: any, context: Context) => {
             context.checkAuth()
@@ -258,6 +255,7 @@ export default {
                 throw new Error('Identifier already exists: ' + identifier + ', tenant: ' + context.getCurrentUser()!.tenantId)
             }
 
+            const channelConfig = buildNewChannelConfig(type, config)
             const val = valid ? valid.map((elem: string) => parseInt(elem)) : []
             const vis = visible ? visible.map((elem: string) => parseInt(elem)) : []
             const chan = await sequelize.transaction(async (t) => {
@@ -273,7 +271,7 @@ export default {
                     type: type,
                     valid: val,
                     visible: vis,
-                    config: config ? config : {},
+                    config: channelConfig,
                     mappings: mappings ? mappings : {},
                     runtime: runtime ? runtime : {},
                     parentId: parentId != null ? parentId : 0,
@@ -301,25 +299,24 @@ export default {
                 throw new Error('Failed to find channel by id: ' + id + ', tenant: ' + mng.getTenantId())
             }
 
+            if (!context.canEditChannel(chan.identifier) || chan.tenantId !== context.getCurrentUser()?.tenantId) {
+                throw new Error('User '+ context.getCurrentUser()?.id+ ' does not has permissions to update channel, tenant: ' + context.getCurrentUser()!.tenantId)
+            }
+
+            const configUpdate = (type != null || config != null)
+                ? mergeChannelConfigUpdate(chan.type, chan.config, type, config)
+                : null
+
             if (name) chan.name = name
             if (order != null) chan.order = order
             if (group) chan.group = group
             if (active != null) chan.active = active
-            if (type != null) chan.type = type
+            if (configUpdate) {
+                chan.type = configUpdate.type
+                chan.config = configUpdate.config
+            }
             if (valid) chan.valid = valid.map((elem: string) => parseInt(elem))
             if (visible) chan.visible = visible.map((elem: string) => parseInt(elem))
-            if (config) {
-                if (type === 2 && config.wbToken === '*****') { // WB
-                    config.wbToken = chan.config.wbToken
-                } else if (type === 3 && config.ozonApiKey === '*****') { // Ozon
-                    config.ozonApiKey = chan.config.ozonApiKey
-                } else if (type === 10 && config.dnsApiToken === '*****') { // DNS
-                    config.dnsApiToken = chan.config.dnsApiToken
-                } else if (chan.type === 11 && config.mvideoApiKey === '*****') {
-                    config.mvideoApiKey = chan.config.mvideoApiKey
-                }
-                chan.config = config
-            }
             if (parentId != null) chan.parentId = parentId
             const conflictedCategories: string[] = []
             if (mappings) {

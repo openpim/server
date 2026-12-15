@@ -135,32 +135,44 @@ export default class Context {
             switch(item){
                 case ConfigAccess.TYPES:
                     if (role.configAccess && role.configAccess.types === 2) return true
+                    break
                 case ConfigAccess.ATTRIBUTES:
                     if (role.configAccess && role.configAccess.attributes === 2) return true
+                    break
                 case ConfigAccess.RELATIONS:
                     if (role.configAccess && role.configAccess.relations === 2) return true
+                    break
                 case ConfigAccess.USERS:
                     if (role.configAccess && role.configAccess.users === 2) return true
+                    break
                 case ConfigAccess.ROLES:
                     if (role.configAccess && role.configAccess.roles === 2) return true
+                    break
                 case ConfigAccess.LANGUAGES:
                     if (role.configAccess && role.configAccess.languages === 2) return true
+                    break
                 case ConfigAccess.LOVS:
                     if (role.configAccess && role.configAccess.lovs === 2) return true
+                    break
                 case ConfigAccess.CHANNELS:
                     if (role.configAccess && role.configAccess.channels === 2) return true
+                    break
                 case ConfigAccess.IMPORTCONFIGS:
                     if (role.configAccess && role.configAccess.importConfigs === 2) return true
+                    break
                 case ConfigAccess.ACTIONS:
                     if (role.configAccess && role.configAccess.actions === 2) return true
+                    break
                 case ConfigAccess.DASHBOARDS:
                     if (role.configAccess && role.configAccess.dashboards === 2) return true
+                    break
                 case ConfigAccess.COLLECTIONS:
                     return true
                 case ConfigAccess.COLLECTIONITEMS:
                     return true
                 case ConfigAccess.TEMPLATES:
                     if (role.configAccess && role.configAccess.templates === 2) return true
+                    break
                 }
         }
         return false
@@ -175,26 +187,37 @@ export default class Context {
             switch(item){
                 case ConfigAccess.TYPES:
                     if (role.configAccess && (role.configAccess.types === 1 || role.configAccess.types === 2)) return true
+                    break
                 case ConfigAccess.ATTRIBUTES:
                     if (role.configAccess && (role.configAccess.attributes === 1 || role.configAccess.attributes === 2)) return true
+                    break
                 case ConfigAccess.RELATIONS:
                     if (role.configAccess && (role.configAccess.relations === 1 || role.configAccess.relations === 2)) return true
+                    break
                 case ConfigAccess.USERS:
                     if (role.configAccess && (role.configAccess.users === 1 || role.configAccess.users === 2)) return true
+                    break
                 case ConfigAccess.ROLES:
                     if (role.configAccess && (role.configAccess.roles === 1 || role.configAccess.roles === 2)) return true
+                    break
                 case ConfigAccess.LANGUAGES:
                     if (role.configAccess && (role.configAccess.languages === 1 || role.configAccess.languages === 2)) return true
+                    break
                 case ConfigAccess.LOVS:
                     if (role.configAccess && (role.configAccess.lovs === 1 || role.configAccess.lovs === 2)) return true
+                    break
                 case ConfigAccess.CHANNELS:
                     if (role.configAccess && (role.configAccess.channels === 1 || role.configAccess.channels === 2)) return true
+                    break
                 case ConfigAccess.IMPORTCONFIGS:
                     if (role.configAccess && (role.configAccess.importConfigs === 1 || role.configAccess.importConfigs === 2)) return true
+                    break
                 case ConfigAccess.ACTIONS:
                     if (role.configAccess && (role.configAccess.actions === 1 || role.configAccess.actions === 2)) return true
+                    break
                 case ConfigAccess.DASHBOARDS:
                     if (role.configAccess && (role.configAccess.dashboards === 1 || role.configAccess.dashboards === 2)) return true
+                    break
                 case ConfigAccess.COLLECTIONS:
                     return true
                 case ConfigAccess.COLLECTIONITEMS:

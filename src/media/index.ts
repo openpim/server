@@ -1,6 +1,6 @@
 import * as fs from 'fs'
 import {Request, Response} from 'express'
-import Context from '../context'
+import Context, { ConfigAccess } from '../context'
 import { IncomingForm, File } from 'formidable'
 import { Item } from '../models/items'
 import { ModelsManager } from '../models/manager'
@@ -23,6 +23,7 @@ import { BulkUploadManager } from './bulkUpload'
 import i18next from '../i18n'
 import { StorageFactory } from '../storage/StorageFactory'
 import { clearProcessCache } from '../resolvers/processes'
+import { buildChannelResponse } from '../channels/channelConfig'
 
 function ensureBulkUploadLicense() {
     const hasBulkUploadLicense = ModelsManager.getInstance().getChannelTypes().includes(1002)
@@ -218,8 +219,12 @@ export async function processUploadXlsxTemplate(context: Context, req: Request, 
 
             const id = parseInt(idStr)
 
-            const channel = await Channel.findByPk(id)
+            const channel = await Channel.applyScope(context).findByPk(id)
             if (!channel) throw new Error('Failed to find item by id: ' + id + ', user: ' + context.getCurrentUser()!.login + ", tenant: " + context.getCurrentUser()!.tenantId)
+
+            if (!context.canEditConfig(ConfigAccess.CHANNELS) || !context.canEditChannel(channel.identifier) || channel.tenantId !== context.getCurrentUser()?.tenantId) {
+                throw new Error('User '+ context.getCurrentUser()?.id+ ' does not has permissions to update channel, tenant: ' + context.getCurrentUser()!.tenantId)
+            }
 
             const fm = FileManager.getInstance()
             await fm.saveChannelXlsxTemplate(context.getCurrentUser()!.tenantId, channel, file)
@@ -229,8 +234,7 @@ export async function processUploadXlsxTemplate(context: Context, req: Request, 
                 await channel.save({transaction: t})
             })
 
-            // res.send('OK')
-			res.send(JSON.stringify(channel))
+			res.send(JSON.stringify(buildChannelResponse(channel, true)))
         } catch (error: any) {
             logger.error(error)
             res.status(400).send(error.message)
