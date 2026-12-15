@@ -4,15 +4,15 @@
 
 ## 1. Удалить GraphQL-контракт и реализацию
 
-- [ ] В `schema/index.graphql` удалить поля `Query.ls`, `Query.lsDirs`, `Query.lsFiles`, `Query.stat`, `Query.readFile`, `Query.isWebDAVEnabled` и `Mutation.setWebDAVEnabled`, а также типы `StatEntry` и `FileEntry`.
-- [ ] В `src/resolvers/index.ts` удалить соответствующие резолверы, импорт состояния WebDAV из `../index`, функции `getAbsTarget`, `listFiles`, `statFile` и ставшие ненужными импорты файловых модулей.
+- [x] В `schema/index.graphql` удалить поля `Query.ls`, `Query.lsDirs`, `Query.lsFiles`, `Query.stat`, `Query.readFile`, `Query.isWebDAVEnabled` и `Mutation.setWebDAVEnabled`, а также типы `StatEntry` и `FileEntry`.
+- [x] В `src/resolvers/index.ts` удалить соответствующие резолверы, импорт состояния WebDAV из `../index`, функции `getAbsTarget`, `listFiles`, `statFile` и ставшие ненужными импорты файловых модулей.
 
 ## 2. Удалить WebDAV из HTTP-сервера
 
-- [ ] В `src/index.ts` удалить регистрацию `/webdav` со всей обработкой запросов, создание сервера, подключение `PhysicalFileSystem`, локальную переменную `fsRoot` и настройку аутентификации WebDAV.
-- [ ] Удалить экспортируемый флаг `isWebDAVEnabled`, функцию `setWebDAVEnabled` и ненужные импорты WebDAV и `fs`. Сохранить `userResolver`: он нужен для `/server.log`.
-- [ ] В `src/structuredLogger.ts` убрать только альтернативу `webdav` из регулярного выражения маршрутов.
-- [ ] Удалить зависимость командой `npm uninstall webdav-server`, обновив `package.json` и `package-lock.json`.
+- [x] В `src/index.ts` удалить регистрацию `/webdav` со всей обработкой запросов, создание сервера, подключение `PhysicalFileSystem`, локальную переменную `fsRoot` и настройку аутентификации WebDAV.
+- [x] Удалить экспортируемый флаг `isWebDAVEnabled`, функцию `setWebDAVEnabled` и ненужные импорты WebDAV и `fs`. Сохранить `userResolver`: он нужен для `/server.log`.
+- [x] В `src/structuredLogger.ts` убрать только альтернативу `webdav` из регулярного выражения маршрутов.
+- [x] Удалить зависимость командой `npm uninstall webdav-server`, обновив `package.json` и `package-lock.json`.
 
 ## 3. Описать несовместимое изменение в примечаниях к выпуску
 
