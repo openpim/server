@@ -27,45 +27,9 @@ import { DateTimeResolver } from 'graphql-scalars'
 import Context from '../context'
 import { QueryTypes } from 'sequelize'
 import { sequelize } from '../models'
-import { isWebDAVEnabled, setWebDAVEnabled } from '../index'
 
 import logger from '../logger'
 import { ModelManager } from '../models/manager'
-import fs from 'fs/promises'
-import path from 'path'
-
-const getAbsTarget = (root: any, rel: any = '') => {
-    const absRoot = path.resolve(root) + path.sep
-    const absTarget = path.resolve(root, rel || '')
-    if (!absTarget.startsWith(absRoot)) {
-        throw new Error('Path is outside of allowed directory')
-    }
-    return { absRoot, absTarget }
-}
-
-const listFiles = async (absTarget: any, type: any = null) => {
-    const files = await fs.readdir(absTarget, { withFileTypes: true })
-    if (type === 'dir') {
-        return files.filter(f => f.isDirectory()).map(f => f.name)
-    }
-    if (type === 'file') {
-        return files.filter(f => f.isFile()).map(f => f.name)
-    }
-    return files.map(f => ({
-        name: f.name,
-        type: f.isDirectory() ? 'dir' : 'file'
-    }))
-}
-
-const statFile = async (absTarget: any) => {
-    const stat = await fs.stat(absTarget)
-    return {
-        name: path.basename(absTarget),
-        size: stat.size,
-        mtime: stat.mtime,
-        isDirectory: stat.isDirectory()
-    }
-}
 
 const resolver = {
     Query: {
@@ -83,73 +47,6 @@ const resolver = {
             });
             const id = (results[0]).nextval
             return id
-        },
-        isWebDAVEnabled: async (parent: any, {enabled}: any, context: Context) => {
-            context.checkAuth()
-            if (context.getCurrentUser()!.tenantId != '0' && !context.isAdmin()) {
-                throw new Error('User '+ context.getCurrentUser()?.id+ ' does not has permissions to execute queries, tenant: ' + context.getCurrentUser()!.tenantId)
-            }
-            return isWebDAVEnabled
-        },
-        ls: async (parent: any, { path: rel }: any, context: Context) => {
-            context.checkAuth()
-            if (context.getCurrentUser()!.tenantId != '0' && !context.isAdmin()) {
-                throw new Error('Недостаточно прав')
-            }
-            const root = process.env.FILES_ROOT
-            if (!root) {
-                throw new Error('FILES_ROOT environment variable is not set')
-            }
-            const { absTarget } = getAbsTarget(root, rel)
-            return await listFiles(absTarget)
-        },
-        lsDirs: async (parent: any, { path: rel }: any, context: Context) => {
-            context.checkAuth()
-            if (context.getCurrentUser()!.tenantId != '0' && !context.isAdmin()) {
-                throw new Error('Недостаточно прав')
-            }
-            const root = process.env.FILES_ROOT
-            if (!root) {
-                throw new Error('FILES_ROOT environment variable is not set')
-            }
-            const { absTarget } = getAbsTarget(root, rel)
-            return await listFiles(absTarget, 'dir')
-        },
-        lsFiles: async (parent: any, { path: rel }: any, context: Context) => {
-            context.checkAuth()
-            if (context.getCurrentUser()!.tenantId != '0' && !context.isAdmin()) {
-                throw new Error('Недостаточно прав')
-            }
-            const root = process.env.FILES_ROOT
-            if (!root) {
-                throw new Error('FILES_ROOT environment variable is not set')
-            }
-            const { absTarget } = getAbsTarget(root, rel)
-            return await listFiles(absTarget, 'file')
-        },
-        stat: async (parent: any, { path: rel }: any, context: Context) => {
-            context.checkAuth()
-            if (context.getCurrentUser()!.tenantId != '0' && !context.isAdmin()) {
-                throw new Error('Недостаточно прав')
-            }
-            const root = process.env.FILES_ROOT
-            if (!root) {
-                throw new Error('FILES_ROOT environment variable is not set')
-            }
-            const { absTarget } = getAbsTarget(root, rel)
-            return await statFile(absTarget)
-        },
-        readFile: async (parent: any, { path: rel }: any, context: Context) => {
-            context.checkAuth()
-            if (context.getCurrentUser()!.tenantId != '0' && !context.isAdmin()) {
-                throw new Error('Недостаточно прав')
-            }
-            const root = process.env.FILES_ROOT
-            if (!root) {
-                throw new Error('FILES_ROOT environment variable is not set')
-            }
-            const { absTarget } = getAbsTarget(root, rel)
-            return await fs.readFile(absTarget, 'utf-8')
         }
     }, 
     Mutation: {
@@ -183,14 +80,6 @@ const resolver = {
             }
             logger.debug(`data: ${JSON.stringify(data)}`)
             return data
-        },
-        setWebDAVEnabled: (parent: any, {enabled}: any, context: Context) => {
-            context.checkAuth()
-            if (context.getCurrentUser()!.tenantId != '0' && !context.isAdmin()) {
-                throw new Error('User '+ context.getCurrentUser()?.id+ ' does not has permissions to execute queries, tenant: ' + context.getCurrentUser()!.tenantId)
-            }
-            setWebDAVEnabled(!!enabled)
-            return isWebDAVEnabled
         }
     }
 }

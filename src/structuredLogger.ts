@@ -131,7 +131,7 @@ const SENSITIVE_KEYS = new Set([
     'credit',
 ])
 
-const FILE_OPERATION_PATTERN = /(?:^|[-_/])(asset|attachment|bulk-upload|download|execution[-_]log|file|image|import-config-data|import-upload|media|process-upload|template|upload|webdav)(?:$|[-_/])/i
+const FILE_OPERATION_PATTERN = /(?:^|[-_/])(asset|attachment|bulk-upload|download|execution[-_]log|file|image|import-config-data|import-upload|media|process-upload|template|upload)(?:$|[-_/])/i
 
 function positiveInteger(value: unknown, fallback: number, minimum = 1) {
     return typeof value === 'number' && Number.isFinite(value) && value > 0
