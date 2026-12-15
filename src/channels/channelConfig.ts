@@ -1,7 +1,9 @@
-export interface ChannelConfigContract {
+interface ChannelConfigContract {
   publicFields: readonly string[]
   secretFields: readonly string[]
 }
+
+const SECRET_MASK = '*****'
 
 const COMMON_PUBLIC_FIELDS = [
   'start',
@@ -160,52 +162,95 @@ function cloneJson<T>(value: T): T {
   return JSON.parse(JSON.stringify(value))
 }
 
-// Channel options are arbitrary client data. Do not expose them, or any
-// secret-named nested fields, even inside otherwise public mapping settings.
-function removeOptions(value: any): any {
+function isSecretMask(value: unknown): boolean {
+  return value === SECRET_MASK
+}
+
+// Explicitly allowed public fields may contain nested client settings, but
+// arbitrary `options` and secret-named nested fields must not become public.
+function stripHiddenConfigFields(value: any): any {
   if (Array.isArray(value)) {
-    return value.map(removeOptions)
+    return value.map(stripHiddenConfigFields)
   }
   if (isPlainObject(value)) {
     const result: Record<string, any> = {}
     for (const [key, nestedValue] of Object.entries(value)) {
       if (key === 'options' || ALL_SECRET_FIELDS.has(key)) continue
-      result[key] = removeOptions(nestedValue)
+      result[key] = stripHiddenConfigFields(nestedValue)
     }
     return result
   }
   return value
 }
 
-function isConfiguredSecret(value: unknown): boolean {
-  return typeof value === 'string' && value.length > 0 && value !== '*****'
+function sanitizePublicValue(value: unknown): any {
+  return stripHiddenConfigFields(cloneJson(value))
 }
 
-export function getChannelConfigContract(type: number): ChannelConfigContract | null {
+// Merge visible client settings into the stored value while keeping hidden
+// nested settings. Arrays of identified objects are merged by id; other
+// arrays are replaced as a whole.
+function mergeHiddenSettings(existing: any, incoming: any): any {
+  if (Array.isArray(incoming)) {
+    if (!Array.isArray(existing)) return incoming
+    const hasStableIds = incoming.every(item => isPlainObject(item) && item.id !== undefined)
+      && existing.every(item => isPlainObject(item) && item.id !== undefined)
+    if (!hasStableIds) return incoming
+    const existingById = new Map<any, any>(existing.map((item: any) => [item.id, item] as [any, any]))
+    return incoming.map(item => {
+      const oldItem = existingById.get(item.id)
+      return oldItem === undefined ? item : mergeHiddenSettings(oldItem, item)
+    })
+  }
+  if (isPlainObject(incoming)) {
+    const result = isPlainObject(existing) ? cloneJson(existing) : {}
+    for (const [key, value] of Object.entries(incoming)) {
+      result[key] = mergeHiddenSettings(result[key], value)
+    }
+    return result
+  }
+  return incoming
+}
+
+function applyPublicFields(
+  target: Record<string, any>,
+  input: Record<string, any>,
+  publicFields: readonly string[],
+) {
+  for (const field of publicFields) {
+    if (!Object.prototype.hasOwnProperty.call(input, field)) continue
+    target[field] = mergeHiddenSettings(target[field], sanitizePublicValue(input[field]))
+  }
+}
+
+function isConfiguredSecret(value: unknown): boolean {
+  return typeof value === 'string' && value.length > 0 && !isSecretMask(value)
+}
+
+function getChannelConfigContract(type: number): ChannelConfigContract | null {
   return CHANNEL_CONFIG_CONTRACTS[type] || null
 }
 
-export function getPublicChannelConfig(type: number, config: unknown): Record<string, any> {
+function getPublicChannelConfig(type: number, config: unknown): Record<string, any> {
   const contract = getChannelConfigContract(type)
   if (!contract || !isPlainObject(config)) return {}
 
-  const publicFields = new Set(contract.publicFields)
   const result: Record<string, any> = {}
-  for (const [field, value] of Object.entries(config)) {
-    if (!publicFields.has(field)) continue
-    result[field] = removeOptions(cloneJson(value))
+  for (const field of contract.publicFields) {
+    if (!Object.prototype.hasOwnProperty.call(config, field)) continue
+    result[field] = sanitizePublicValue(config[field])
   }
   return result
 }
 
-export function getChannelConfigForResponse(type: number, config: unknown): Record<string, any> {
+function getChannelConfigForResponse(type: number, config: unknown): Record<string, any> {
   const contract = getChannelConfigContract(type)
   if (!contract || !isPlainObject(config)) return {}
 
   const result = getPublicChannelConfig(type, config)
   for (const field of contract.secretFields) {
     if (isConfiguredSecret(config[field])) {
-      result[field] = '*****'
+      result[field] = SECRET_MASK
     }
   }
   return result
@@ -223,13 +268,22 @@ export function buildChannelResponse(channel: { type: number; config: unknown },
 
 function normalizeNewSecret(field: string, value: unknown): string | undefined {
   if (value === undefined || value === null || value === '') return undefined
-  if (value === '*****') {
+  if (isSecretMask(value)) {
     throw new Error('Secret value for field "' + field + '" cannot be a mask')
   }
   if (typeof value !== 'string') {
     throw new Error('Secret value for field "' + field + '" must be a string')
   }
   return value
+}
+
+function assertNoForeignSecretFields(input: Record<string, any>, contract: ChannelConfigContract, type: number) {
+  const allowedSecretFields = new Set(contract.secretFields)
+  for (const field of Object.keys(input)) {
+    if (ALL_SECRET_FIELDS.has(field) && !allowedSecretFields.has(field)) {
+      throw new Error('Secret field "' + field + '" is not valid for channel type ' + type)
+    }
+  }
 }
 
 export function buildNewChannelConfig(type: number, input: unknown): Record<string, any> {
@@ -242,16 +296,13 @@ export function buildNewChannelConfig(type: number, input: unknown): Record<stri
     throw new Error('Channel config must be an object')
   }
 
-  const publicFields = new Set(contract.publicFields)
-  const secretFields = new Set(contract.secretFields)
+  assertNoForeignSecretFields(input, contract, type)
   const result: Record<string, any> = {}
-  for (const [field, value] of Object.entries(input)) {
-    if (publicFields.has(field)) {
-      result[field] = removeOptions(cloneJson(value))
-    } else if (secretFields.has(field)) {
-      const secretValue = normalizeNewSecret(field, value)
-      if (secretValue !== undefined) result[field] = secretValue
-    }
+  applyPublicFields(result, input, contract.publicFields)
+  for (const field of contract.secretFields) {
+    if (!Object.prototype.hasOwnProperty.call(input, field)) continue
+    const secretValue = normalizeNewSecret(field, input[field])
+    if (secretValue !== undefined) result[field] = secretValue
   }
   return result
 }
@@ -260,7 +311,7 @@ function normalizeSecretUpdate(field: string, value: unknown): { action: 'keep' 
   // A missing or masked value keeps the stored secret. Clearing the field in
   // the existing form sends an empty string, which explicitly deletes it.
   if (value === undefined) return { action: 'keep' }
-  if (value === '*****') return { action: 'keep' }
+  if (isSecretMask(value)) return { action: 'keep' }
   if (value === null || value === '') return { action: 'delete' }
   if (typeof value !== 'string') {
     throw new Error('Secret value for field "' + field + '" must be a string or null')
@@ -306,18 +357,18 @@ export function mergeChannelConfigUpdate(
     if (!isPlainObject(input)) {
       throw new Error('Channel config must be an object')
     }
-    const publicFields = new Set(nextContract.publicFields)
-    const secretFields = new Set(nextContract.secretFields)
-    for (const [field, value] of Object.entries(input)) {
-      if (publicFields.has(field)) {
-        nextConfig[field] = removeOptions(cloneJson(value))
-      } else if (secretFields.has(field)) {
-        const update = normalizeSecretUpdate(field, value)
-        if (update.action === 'replace') {
-          nextConfig[field] = update.value
-        } else if (update.action === 'delete') {
-          delete nextConfig[field]
-        }
+    assertNoForeignSecretFields(input, nextContract, nextType)
+    applyPublicFields(nextConfig, input, nextContract.publicFields)
+    for (const field of nextContract.secretFields) {
+      if (!Object.prototype.hasOwnProperty.call(input, field)) continue
+      const update = normalizeSecretUpdate(field, input[field])
+      if (typeChanged && update.action !== 'replace') {
+        throw new Error('Secret field "' + field + '" cannot be kept or deleted when changing channel type')
+      }
+      if (update.action === 'replace') {
+        nextConfig[field] = update.value
+      } else if (update.action === 'delete') {
+        delete nextConfig[field]
       }
     }
   }
