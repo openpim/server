@@ -2258,6 +2258,22 @@ export class ActionUtils {
         return this.#context.getUserToken()
     }
 
+    public getNotEditItemAttributes(item: Item) {
+        return this.#context.getNotEditItemAttributes(item)
+    }
+
+    public getNotViewItemAttributes(item: Item) {
+        return this.#context.getNotViewItemAttributes(item)
+    }
+
+    public canEditItem(item: Item) {
+        return this.#context.canEditItem(item)
+    }
+
+    public canViewItem(item: Item) {
+        return this.#context.canViewItem(item)
+    }
+
     public executeActionRemotely(itemId: number | string, actionIdentifier: string, data: string | null = null) {
         void executeActionOnRemoteServers({
             servers: process.env.OPENPIM_SERVERS,
