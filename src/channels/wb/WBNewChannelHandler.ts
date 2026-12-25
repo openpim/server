@@ -630,6 +630,10 @@ export class WBNewChannelHandler extends ChannelHandler {
         const nmID = item.values[channel.config.nmIDAttr]
         const priceConfig = categoryConfig.attributes.find((elem:any) => elem.id === '#price')
         const price = await this.getValueByMapping(channel, priceConfig, item, language)
+
+        const needKizConfig = categoryConfig.attributes.find((elem:any) => elem.id === '#needKiz')
+        const shouldUpdateNeedKiz = nmID && (needKizConfig?.attrIdent || needKizConfig?.expr?.trim())
+        const needKiz = shouldUpdateNeedKiz ? await this.getValueByMapping(channel, needKizConfig, item, language) : undefined
         /*if (!nmID && !price) { 
             // price is necessary only for creation
             const msg = 'Не введена конфигурация для "Цены" для категории: ' + categoryConfig.name
@@ -693,6 +697,9 @@ export class WBNewChannelHandler extends ChannelHandler {
         if (description) request.description = description
         if (brand) request.brand = brand
         if (kizMarked !== undefined && kizMarked !== null ) request.kizMarked = kizMarked
+        if (typeof needKiz === 'boolean') request.needKiz = needKiz
+        // A configured mapping without a boolean lets WB apply its default.
+        else if (shouldUpdateNeedKiz) delete request.needKiz
         if (documents !== undefined && documents !== null ) request.documents = documents
 
         // atributes
