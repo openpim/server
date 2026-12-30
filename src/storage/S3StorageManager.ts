@@ -1,5 +1,6 @@
 import * as fs from 'fs'
-import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, GetObjectCommandOutput } from "@aws-sdk/client-s3"
+import { S3Client, PutObjectCommand, PutObjectCommandInput, GetObjectCommand, DeleteObjectCommand, GetObjectCommandOutput } from "@aws-sdk/client-s3"
+import contentDisposition = require('content-disposition')
 import { StorageManager } from "./StorageManager"
 import { Item } from "../models/items"
 import { ModelManager } from '../models/manager'
@@ -47,12 +48,15 @@ class S3StorageManager extends StorageManager {
         }
     }
 
-    public async saveFile(item: Item, filepath: string, mimetype: string, clean: boolean): Promise<void> {
-        const params = {
+    public async saveFile(item: Item, filepath: string, mimetype: string, originalFilename: string | null, clean: boolean): Promise<void> {
+        const params: PutObjectCommandInput = {
             Bucket: this.bucketName,
             Key: item.id.toString(),
             Body: createReadStream(filepath),
             ContentType: mimetype
+        }
+        if (originalFilename) {
+            params.ContentDisposition = contentDisposition(originalFilename, { type: 'inline' })
         }
 
         try {

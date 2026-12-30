@@ -227,7 +227,7 @@ export class FileManager {
         }
         item.values = mergeValues(values, item.values)
 
-        await StorageFactory.getStorageInstance().saveFile(item, filepath, mimetype || 'application/octet-stream', clean)
+        await StorageFactory.getStorageInstance().saveFile(item, filepath, mimetype || 'application/octet-stream', originalFilename, clean)
     }
     public async saveFile(tenantId: string, item: Item, filepath: string, mimetype: string | null, originalFilename: string | null, size: number, clean = true ) {
         const folder = ~~(item.id/1000)
@@ -300,7 +300,7 @@ export class FileManager {
         }
         item.values = mergeValues(values, item.values)
 
-        await StorageFactory.getStorageInstance().saveFile(item, filepath, mimetype || 'application/octet-stream', clean)
+        await StorageFactory.getStorageInstance().saveFile(item, filepath, mimetype || 'application/octet-stream', originalFilename, clean)
     }
 
     public isImage(mimeType: string) : boolean {
