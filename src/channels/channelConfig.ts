@@ -147,6 +147,10 @@ const CHANNEL_CONFIG_CONTRACTS: Record<number, ChannelConfigContract> = {
     publicFields: [...COMMON_PUBLIC_FIELDS, 'mvideoIdAttr', 'mvideoOfferIdAttr', 'imgRelations'],
     secretFields: ['mvideoApiKey'],
   },
+  12: { // Национальный каталог
+    publicFields: [...COMMON_PUBLIC_FIELDS, 'gtinAttr', 'goodIdAttr'],
+    secretFields: ['apiKey'],
+  },
 }
 
 const ALL_SECRET_FIELDS = new Set(
